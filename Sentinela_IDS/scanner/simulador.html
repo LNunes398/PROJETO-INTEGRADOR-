@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador · Sentinela</title>
+<style>
+  :root{--bg:#07202f; --card:#0d3248; --card2:#0a2a3d; --line:#1d5a73; --txt:#eaf6fb; --dim:#9fc3cf; --acc:#7ed321; --red:#f43f5e;}
+  *{box-sizing:border-box;}
+  body{margin:0; background:radial-gradient(ellipse at top,#0e3a52,var(--bg) 60%); color:var(--txt); font:15px/1.5 system-ui,Segoe UI,Arial,sans-serif; min-height:100vh;}
+  main{max-width:760px; margin:0 auto; padding:28px 18px 60px;}
+  h1{margin:0 0 4px; font-size:24px;}
+  .sub{color:var(--dim); margin:0 0 16px; font-size:14px;}
+  .barra{display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-bottom:16px;}
+  .status{padding:6px 13px; border-radius:20px; font-size:13px; background:var(--card2); border:1px solid var(--line); color:var(--dim);}
+  .status.ok{color:var(--acc); border-color:var(--acc);}
+  .rec{width:auto; padding:8px 16px; font-size:13.5px; font-weight:600; color:var(--txt); background:var(--card2); border:1px solid var(--line); border-radius:20px;}
+  .rec:hover{border-color:var(--acc); filter:none;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin-bottom:14px;}
+  .card h2{margin:0 0 10px; font-size:13px; letter-spacing:.08em; color:var(--acc); text-transform:uppercase;}
+  input[type=number],input[type=text]{width:100%; padding:10px 12px; font-size:15px; color:var(--txt); background:var(--card2); border:1px solid var(--line); border-radius:10px;}
+  input:focus{outline:2px solid var(--acc);}
+  .pcs{max-height:280px; overflow:auto; border:1px solid var(--line); border-radius:10px; background:var(--card2);}
+  .pc{display:flex; align-items:center; gap:12px; padding:10px 14px; border-bottom:1px solid var(--line); cursor:pointer;}
+  .pc:last-child{border-bottom:0;}
+  .pc:hover{background:rgba(126,211,33,.08);}
+  .pc input{width:18px; height:18px; accent-color:var(--acc);}
+  .pc b{flex:1;}
+  .pc small{color:var(--dim); font-family:Consolas,monospace;}
+  .todos{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:13px; color:var(--dim);}
+  .todos label{cursor:pointer;}
+  .vazio{padding:22px; text-align:center; color:var(--dim); font-size:14px;}
+  .linha{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  label.campo{display:block; font-size:12.5px; color:var(--dim); margin-bottom:4px;}
+  .check{display:flex; gap:9px; align-items:center; margin-top:12px; font-size:13.5px; color:var(--dim); cursor:pointer;}
+  .check input{width:17px; height:17px; accent-color:var(--acc);}
+  button{font-family:inherit; cursor:pointer;}
+  .ir{width:100%; padding:14px; font-size:17px; font-weight:700; color:#06240f; background:var(--acc); border:0; border-radius:12px;}
+  .ir:hover{filter:brightness(1.08);}
+  button:disabled{background:#3a5f55; color:#8fb3a8; cursor:not-allowed; filter:none;}
+  .rec:disabled{background:var(--card2); color:var(--dim);}
+  .nota{font-size:12.5px; color:var(--dim); margin-top:12px;}
+  .erro{margin-top:14px; padding:12px 14px; border-radius:10px; background:rgba(244,63,94,.12); border:1px solid var(--red); font-size:14px;}
+
+  /* PC virtual (quem ataca) */
+  .pcv{display:flex; align-items:center; gap:20px; flex-wrap:wrap;}
+  .pcv-ico{width:150px; height:auto; flex:0 0 auto;}
+  .pcv-dados{flex:1; min-width:240px; display:grid; grid-template-columns:auto 1fr; gap:6px 16px; margin:0; font-size:14px;}
+  .pcv-dados dt{color:var(--dim); font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; font-weight:700; padding-top:3px;}
+  .pcv-dados dd{margin:0; font-family:Consolas,monospace; word-break:break-all;}
+  .pcv-dados dd.nome{font-family:inherit; font-weight:700; font-size:16px;}
+  .pcv-tag{display:inline-block; margin-left:8px; padding:1px 9px; border-radius:20px; font:700 11px system-ui,sans-serif; letter-spacing:.06em; color:var(--red); border:1px solid var(--red);}
+
+  /* tela de resultado */
+  .overlay{position:fixed; inset:0; background:rgba(3,14,22,.82); display:flex; align-items:center; justify-content:center; padding:18px; z-index:10;}
+  .overlay[hidden]{display:none;}
+  .modal{width:100%; max-width:640px; max-height:92vh; overflow:auto; background:var(--card); border:1px solid var(--acc); border-radius:16px; padding:20px 22px; box-shadow:0 20px 60px rgba(0,0,0,.5);}
+  .modal h3{margin:0 0 12px; font-size:19px;}
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;}
+  .chips span{padding:4px 12px; border-radius:20px; font-size:12.5px; background:var(--card2); border:1px solid var(--line); color:var(--dim);}
+  .chips b{color:var(--txt);}
+  .kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px;}
+  .kpis div{background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:9px 12px;}
+  .kpis small{display:block; font-size:10.5px; letter-spacing:.07em; color:var(--dim); font-weight:700;}
+  .kpis b{font-size:22px;} .kpis em{font-style:normal; font-size:12px; color:var(--dim); margin-left:4px;}
+  .lista{border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-bottom:14px;}
+  .it{display:flex; gap:12px; padding:10px 14px; border-bottom:1px solid var(--line); font-size:14px; background:var(--card2);}
+  .it:last-child{border-bottom:0;}
+  .it .ic{font-weight:700;} .it .ok{color:var(--acc);} .it .no{color:var(--red);}
+  .it small{color:var(--dim); display:block;}
+  .aviso{padding:11px 14px; border-radius:10px; background:rgba(251,191,36,.1); border:1px solid #fbbf24; font-size:13.5px; margin-bottom:16px;}
+  .sucesso{padding:16px; border-radius:10px; background:rgba(126,211,33,.12); border:1px solid var(--acc); font-size:15px; margin-bottom:16px;}
+  .acoes{display:flex; gap:12px;}
+  .acoes button{flex:1; padding:13px; font-size:16px; font-weight:700; border-radius:12px; border:0;}
+  .sec{background:transparent; color:var(--txt); border:1px solid var(--line) !important;}
+  .sec:hover{border-color:var(--red) !important;}
+  .prim{background:var(--acc); color:#06240f;}
+  @media (max-width:560px){.linha,.kpis{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Simulador de Ataques</h1>
+  <p class="sub">Modo didático: nenhum ataque real é feito. Você vê o resultado antes e decide se envia ao Sentinela.</p>
+
+  <div class="barra">
+    <span id="status" class="status">Conectando...</span>
+    <button id="rec" class="rec" title="Atualiza sozinho a cada 10 segundos">↻ Recarregar · 10s</button>
+  </div>
+
+  <div class="card">
+    <h2>PC virtual · quem ataca</h2>
+    <div class="pcv">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 176" class="pcv-ico" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+  <g stroke="#0b1217" stroke-width="3">
+    <polygon points="14,34 30,16 84,16 68,34" fill="#c4c9cc"/>
+    <polygon points="68,34 84,16 84,122 68,140" fill="#6d7377"/>
+    <rect x="14" y="34" width="54" height="106" fill="#9aa0a4"/>
+    <rect x="20" y="41" width="42" height="11" fill="#7d8387" stroke-width="2.4"/>
+    <rect x="20" y="56" width="42" height="11" fill="#7d8387" stroke-width="2.4"/>
+    <rect x="20" y="71" width="42" height="11" fill="#7d8387" stroke-width="2.4"/>
+    <rect x="20" y="88" width="42" height="40" fill="#8a9094" stroke-width="2.4"/>
+    <rect x="22" y="131" width="10" height="5" fill="#2b3237" stroke-width="2"/>
+    <rect x="36" y="131" width="10" height="5" fill="#2b3237" stroke-width="2"/>
+    <polygon points="182,56 190,50 190,124 182,130" fill="#6d7377"/>
+    <rect x="74" y="56" width="108" height="74" fill="#9aa0a4"/>
+    <rect x="80" y="62" width="96" height="58" fill="#1e9be0" stroke-width="2.4"/>
+    <rect x="116" y="130" width="16" height="12" fill="#7d8387" stroke-width="2.4"/>
+    <ellipse cx="124" cy="146" rx="30" ry="7" fill="#9aa0a4"/>
+    <polygon points="52,152 122,152 130,166 44,166" fill="#4a5258"/>
+    <ellipse cx="164" cy="160" rx="11" ry="9" fill="#5b6268"/>
+  </g>
+  <g stroke="none">
+    <circle cx="57" cy="46" r="2.6" fill="#f2d21b"/><circle cx="57" cy="61" r="2.6" fill="#f2d21b"/><circle cx="57" cy="76" r="2.6" fill="#f2d21b"/>
+    <circle cx="30" cy="98" r="3.6" fill="#f08aa0"/><circle cx="30" cy="112" r="6.2" fill="#1e88e5"/>
+    <polygon points="104,120 128,62 142,62 118,120" fill="#8fd0f3"/>
+    <polygon points="126,120 150,62 157,62 133,120" fill="#8fd0f3"/>
+  </g>
+  <g stroke="#9aa0a4" stroke-width="1.6" fill="none"><path d="M56,157h66M54,161h70"/><path d="M164,152v8" stroke="#0b1217"/></g>
+</svg>
+      <dl class="pcv-dados">
+        <dt>Nome</dt><dd class="nome" id="pcv-nome">PC Virtual<span class="pcv-tag">ATACANTE</span></dd>
+        <dt>IP</dt><dd id="pcv-ip">...</dd>
+        <dt>MAC</dt><dd id="pcv-mac">...</dd>
+        <dt>Versão</dt><dd id="pcv-versao">...</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>1 · Escolha o alvo</h2>
+    <div class="todos"><label><input type="checkbox" id="todos"> Marcar todos</label><span id="cont"></span></div>
+    <div class="pcs" id="pcs"></div>
+    <label class="campo" for="ip" style="margin-top:12px">Ou digite um IP</label>
+    <input type="text" id="ip" placeholder="Ex.: 192.168.0.10" inputmode="decimal" autocomplete="off" maxlength="15">
+  </div>
+
+  <div class="card">
+    <h2>2 · Ataque: SYN Flood</h2>
+    <div class="linha">
+      <div><label class="campo" for="qtd">Pacotes SYN</label><input type="number" id="qtd" value="1000" min="1" max="1000000"></div>
+      <div><label class="campo" for="porta">Porta</label><input type="number" id="porta" value="80" min="1" max="65535"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="exigir"> Só enviar ao Sentinela os PCs que responderem ao ping</label>
+  </div>
+
+  <button id="ir" class="ir" disabled>Simular ataque</button>
+  <div id="erro"></div>
+  <p class="nota">Depois da simulação aparece uma tela com o resultado. Só vai para a aba <b>Alertas</b> do painel se você clicar em <b>Enviar</b>. Deixe o painel <b>index.html</b> aberto.</p>
+</main>
+
+<div id="modal" class="overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitulo">
+    <h3 id="mtitulo">Resultado da simulação</h3>
+    <div id="mcorpo"></div>
+    <div class="acoes" id="macoes"></div>
+  </div>
+</div>
+
+<script>
+let dados = { maquinas: [] }, assin = '', marcados = new Set(), simAtual = null;
+let restante = 10, carregando = false, etapa = 'fechado';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = n => Number(n || 0).toLocaleString('pt-BR');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ipOk = v => /^\d{1,3}(\.\d{1,3}){3}$/.test(v) && v.split('.').every(n => Number(n) <= 255);
+const agora = () => new Date().toLocaleTimeString('pt-BR');
+
+/* ---------- PC virtual ---------- */
+async function carregarPcVirtual(){
+  try{
+    const p = await (await fetch('/pcvirtual', { cache: 'no-store' })).json();
+    $('pcv-nome').firstChild.textContent = p.nome;
+    $('pcv-ip').textContent = p.ip; $('pcv-mac').textContent = p.mac; $('pcv-versao').textContent = p.versao;
+  }catch(e){}
+}
+
+/* ---------- lista de PCs ---------- */
+function desenharPcs(){
+  const lista = dados.maquinas;
+  $('pcs').innerHTML = lista.length
+    ? lista.map(m => `<label class="pc"><input type="checkbox" data-id="${m.id}" ${marcados.has(m.id) ? 'checked' : ''}><b>${esc(m.name)}</b><small>${esc(m.ip)}</small></label>`).join('')
+    : '<div class="vazio">Nenhum PC cadastrado ainda.<br>Abra o painel index.html, entre e cadastre os PCs na aba Máquinas. Eles aparecem aqui sozinhos. Você também pode digitar um IP abaixo.</div>';
+  atualizarBotao();
+}
+
+function atualizarBotao(){
+  const n = dados.maquinas.filter(m => marcados.has(m.id)).length;
+  const ip = $('ip').value.trim(), temIp = ip !== '';
+  $('todos').checked = dados.maquinas.length > 0 && n === dados.maquinas.length;
+  $('cont').textContent = dados.maquinas.length + ' no Sentinela · ' + n + ' selecionado(s)';
+  $('ip').style.borderColor = temIp && !ipOk(ip) ? 'var(--red)' : '';
+  const alvos = n + (temIp && ipOk(ip) ? 1 : 0);
+  $('ir').disabled = alvos === 0;
+  $('ir').textContent = alvos ? `Simular ataque em ${alvos} ${alvos === 1 ? 'alvo' : 'alvos'}` : 'Marque um PC ou digite um IP';
+}
+
+/* ---------- atualizar (botao + a cada 10 s) ---------- */
+function rotuloRec(){ $('rec').textContent = `↻ Recarregar · ${restante}s`; }
+
+async function buscar(pedirAoPainel){
+  const d = await (await fetch('/ativos' + (pedirAoPainel ? '?recarregar=1' : ''), { cache: 'no-store' })).json();
+  if(!d.ok){
+    $('status').className = 'status'; $('status').textContent = 'Aguardando o painel: abra o index.html e entre. Você já pode digitar um IP.';
+    return;
+  }
+  $('status').className = 'status ok'; $('status').textContent = `Conectado ao Sentinela · ${d.conta} · atualizado ${agora()}`;
+  const novo = JSON.stringify(d.maquinas.map(m => [m.id, m.name, m.ip]));
+  if(novo === assin) return;
+  assin = novo; dados = d;
+  marcados = new Set([...marcados].filter(id => d.maquinas.some(m => m.id === id)));
+  desenharPcs();
+}
+
+async function recarregar(manual){
+  if(carregando) return;
+  carregando = true; $('rec').disabled = true; $('rec').textContent = '↻ Atualizando...';
+  try{
+    await buscar(true);
+    if(manual){ await sleep(2300); await buscar(false); }   // da tempo do painel reenviar a lista
+  }catch(e){
+    $('status').className = 'status'; $('status').textContent = 'Sem conexão com o programa do Sentinela.';
+  }
+  carregando = false; restante = 10; $('rec').disabled = false; rotuloRec();
+}
+
+$('rec').onclick = () => recarregar(true);
+setInterval(() => {
+  if(carregando) return;
+  restante--;
+  if(restante <= 0) recarregar(false); else rotuloRec();
+}, 1000);
+
+$('todos').onchange = () => { dados.maquinas.forEach(m => $('todos').checked ? marcados.add(m.id) : marcados.delete(m.id)); desenharPcs(); };
+$('pcs').onchange = e => {
+  const id = Number(e.target.dataset.id);
+  e.target.checked ? marcados.add(id) : marcados.delete(id);
+  atualizarBotao();
+};
+$('ip').oninput = atualizarBotao;
+
+/* ---------- simular -> tela de resultado -> enviar ou cancelar ---------- */
+$('ir').onclick = async () => {
+  const btn = $('ir'), texto = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Simulando...'; $('erro').innerHTML = '';
+  try{
+    const r = await (await fetch('/simular', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ maquinas: [...marcados], ip: $('ip').value.trim(), qtd: $('qtd').value, porta: $('porta').value, exigirPing: $('exigir').checked }) })).json();
+    if(r.ok) abrirResultado(r.simulacao);
+    else $('erro').innerHTML = `<div class="erro">${esc(r.erro || 'Não foi possível simular.')}</div>`;
+  }catch(e){
+    $('erro').innerHTML = '<div class="erro">Sem conexão com o programa do Sentinela.</div>';
+  }
+  btn.textContent = texto; atualizarBotao();
+};
+
+function abrirResultado(s){
+  simAtual = s; etapa = 'resultado';
+  $('mtitulo').textContent = 'Resultado da simulação';
+  $('mcorpo').innerHTML = `
+    <div class="chips"><span><b>SYN Flood</b></span><span>Porta <b>${s.porta}</b></span><span><b>${num(s.qtd)}</b> pacotes por alvo</span><span>Origem <b>${esc(s.pcvirtual.nome)} · ${esc(s.origem)}</b></span><span>${esc(s.data)} ${esc(s.hora)}</span></div>
+    <div class="kpis">
+      <div><small>ALVOS</small><b>${s.alvos.length}</b></div>
+      <div><small>RESPOSTAS SIMULADAS</small><b>${num(s.respostas)}</b><em>por alvo</em></div>
+      <div><small>SEM RESPOSTA</small><b>${num(s.semResposta)}</b><em>por alvo</em></div>
+    </div>
+    <div class="lista"><div class="it"><span class="ic no">⚔</span><div><b>${esc(s.pcvirtual.nome)}</b> <small style="display:inline">atacante</small>
+      <small>IP ${esc(s.pcvirtual.ip)} · MAC ${esc(s.pcvirtual.mac)} · ${esc(s.pcvirtual.versao)}</small></div></div></div>
+    <div class="lista">${s.alvos.map(a => `<div class="it"><span class="ic ${a.enviar ? 'ok' : 'no'}">${a.enviar ? '✔' : '✘'}</span>
+      <div><b>${esc(a.nome)}</b> <small style="display:inline">${esc(a.ip)}${a.local ? ' · ' + esc(a.local) : ''}</small>
+      <small>${a.ping ? 'Respondeu ao ping' : 'Não respondeu ao ping'} · ${esc(a.msg.replace('Sera', 'Será').replace('Nao sera', 'Não será'))}</small></div></div>`).join('')}</div>
+    <div class="aviso">Os números de respostas são ilustrativos. <b>Nada foi enviado ao Sentinela ainda.</b> Clique em <b>Enviar</b> para criar ${s.enviaveis === 1 ? 'o alerta' : 'os ' + s.enviaveis + ' alertas'} na aba Alertas, ou em <b>Cancelar</b> para descartar sem alterar nada.</div>`;
+  $('macoes').innerHTML = `<button class="sec" id="mcancelar">Cancelar</button>
+    <button class="prim" id="menviar" ${s.enviaveis ? '' : 'disabled'}>${s.enviaveis ? 'Enviar ao Sentinela' : 'Nenhum alvo para enviar'}</button>`;
+  $('mcancelar').onclick = cancelar;
+  $('menviar').onclick = enviar;
+  $('modal').hidden = false; $('menviar').focus();
+}
+
+function fecharResultado(){ $('modal').hidden = true; etapa = 'fechado'; simAtual = null; }
+
+async function cancelar(){
+  const id = simAtual && simAtual.id;
+  fecharResultado();                       // fecha sem alterar nada
+  if(id) try{ await fetch('/cancelar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }); }catch(e){}
+}
+
+async function enviar(){
+  const b = $('menviar'); b.disabled = true; b.textContent = 'Enviando...'; $('mcancelar').disabled = true;
+  let r;
+  try{
+    r = await (await fetch('/enviar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: simAtual.id }) })).json();
+  }catch(e){ r = { ok: false, erro: 'Sem conexão com o programa do Sentinela.' }; }
+  etapa = 'enviado';
+  $('mtitulo').textContent = r.ok ? 'Enviado ao Sentinela' : 'Não foi possível enviar';
+  $('mcorpo').innerHTML = r.ok
+    ? `<div class="sucesso">✔ <b>${r.enviados}</b> ${r.enviados === 1 ? 'alerta enviado' : 'alertas enviados'} para o Sentinela IDS.<br>Veja os detalhes na aba <b>Alertas</b> do painel.</div>`
+    : `<div class="erro" style="margin:0 0 16px">${esc(r.erro)}</div>`;
+  $('macoes').innerHTML = '<button class="prim" id="mfechar">Fechar</button>';
+  $('mfechar').onclick = fecharResultado; $('mfechar').focus();
+}
+
+document.addEventListener('keydown', e => {
+  if(e.key !== 'Escape' || $('modal').hidden) return;
+  etapa === 'resultado' ? cancelar() : fecharResultado();
+});
+
+carregarPcVirtual(); desenharPcs(); rotuloRec(); recarregar(false);
+</script>
+</body>
+</html>
